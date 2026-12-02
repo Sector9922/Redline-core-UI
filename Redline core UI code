@@ -1,627 +1,418 @@
--- RedlineCoreUI.lua
--- Developed and tested by sector_سكتور with AI assistance
+--[[
+    الحقوق محفوظة ل: sector_سكتور
+    التطوير والاختبار: سكتور بمساعدة AI
+]]
 
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
 
-local LocalPlayer = Players.LocalPlayer
+local lp = Players.LocalPlayer
+if not lp then
+    lp = Players.PlayerAdded:Wait()
+end
 
--- =========================================================
--- LOCKED CONFIGURATION & THEME (HIDDEN / FIXED IN SOURCE)
--- =========================================================
-local LOCKED_CONFIG = {
-	DefaultTitle = "RedlineCoreUI",
-	DefaultUserRights = "All Rights Reserved",
-	WindowSize = UDim2.fromOffset(520, 340),
-	MinWindowSize = UDim2.fromOffset(380, 260),
-	SidebarWidth = 145,
-	HeaderHeight = 42,
-	CornerRadius = UDim.new(0, 10),
-	SmallCorner = UDim.new(0, 7),
-	TweenInfoFast = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-	TweenInfoSmooth = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-	BadgeText = "REDLINE",
-	BadgeSize = UDim2.fromOffset(92, 32),
-	BadgePosition = UDim2.new(0, 16, 0.5, -16),
-	BadgeAccent = Color3.fromRGB(239, 68, 68)
+local pg = lp:WaitForChild("PlayerGui")
+local target = pg
+if gethui then
+    local ok, h = pcall(gethui)
+    if ok and h then target = h end
+end
+
+local UIName = "RedlineCoreUI"
+if target:FindFirstChild(UIName) then
+    target[UIName]:Destroy()
+end
+
+local Theme = {
+    Window       = Color3.fromRGB(16, 17, 22),
+    Sidebar      = Color3.fromRGB(20, 21, 27),
+    Panel        = Color3.fromRGB(23, 24, 31),
+    Card         = Color3.fromRGB(30, 31, 40),
+    TabActive    = Color3.fromRGB(40, 42, 54),
+    SessionGreen = Color3.fromRGB(24, 62, 42),
+    CreditsBrown = Color3.fromRGB(64, 46, 18),
+    WhiteBorder  = Color3.fromRGB(255, 255, 255),
+    Text         = Color3.fromRGB(255, 255, 255),
+    SubText      = Color3.fromRGB(165, 170, 188),
+    PlayersColor = Color3.fromRGB(168, 170, 185),
+    AuthorBright = Color3.fromRGB(225, 228, 242),
+    Red          = Color3.fromRGB(244, 63, 94)
 }
 
-local LOCKED_THEME = {
-	Background = Color3.fromRGB(14, 15, 20),
-	Secondary = Color3.fromRGB(20, 22, 29),
-	Surface = Color3.fromRGB(27, 30, 39),
-	SurfaceHover = Color3.fromRGB(34, 38, 49),
-	Stroke = Color3.fromRGB(48, 53, 68),
-	Accent = Color3.fromRGB(225, 29, 72),
-	AccentSecondary = Color3.fromRGB(56, 189, 248),
-	TextPrimary = Color3.fromRGB(244, 246, 250),
-	TextMuted = Color3.fromRGB(156, 163, 175),
-	ToggleOff = Color3.fromRGB(55, 60, 75),
-	ToggleOn = Color3.fromRGB(225, 29, 72),
-	KnobColor = Color3.fromRGB(255, 255, 255)
-}
+local DefaultMainPos = UDim2.new(0.5, -260, 0.5, -167.5)
+local DefaultFloatPos = UDim2.new(0.05, 0, 0.28, 0)
 
--- =========================================================
--- HELPER FUNCTIONS
--- =========================================================
-local function addCorner(instance, radius)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = radius or LOCKED_CONFIG.SmallCorner
-	c.Parent = instance
-	return c
+local function Round(obj, r)
+    pcall(function()
+        local c = Instance.new("UICorner")
+        c.CornerRadius = type(r) == "UDim" and r or UDim.new(0, r or 10)
+        c.Parent = obj
+    end)
 end
 
-local function addStroke(instance, color, thickness, transparency)
-	local s = Instance.new("UIStroke")
-	s.Color = color or LOCKED_THEME.Stroke
-	s.Thickness = thickness or 1
-	s.Transparency = transparency or 0.25
-	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Parent = instance
-	return s
+local function CreateFramedBadge(parent, sizeUDim, posUDim, outerRadius, innerRadius, borderThickness, bgColor, textValue, textSize, isButton, draggable)
+    local holder = Instance.new(isButton and "TextButton" or "Frame")
+    holder.Size = sizeUDim
+    holder.Position = posUDim
+    holder.BackgroundColor3 = Theme.WhiteBorder
+    holder.BorderSizePixel = 0
+    holder.ClipsDescendants = true
+    if isButton then
+        holder.Text = ""
+        holder.AutoButtonColor = false
+    end
+    if draggable then
+        holder.Active = true
+        holder.Draggable = true
+    end
+    holder.Parent = parent
+    Round(holder, outerRadius)
+
+    local pad = borderThickness or 2
+    local inner = Instance.new("Frame")
+    inner.Size = UDim2.new(1, -pad * 2, 1, -pad * 2)
+    inner.Position = UDim2.new(0, pad, 0, pad)
+    inner.BackgroundColor3 = bgColor or Theme.Card
+    inner.BorderSizePixel = 0
+    inner.ClipsDescendants = true
+    inner.ZIndex = (holder.ZIndex or 1) + 1
+    inner.Parent = holder
+    Round(inner, innerRadius)
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 1, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = textValue or "R"
+    lbl.TextColor3 = Theme.Text
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = textSize or 15
+    lbl.ZIndex = inner.ZIndex + 1
+    lbl.Parent = inner
+
+    return holder, inner, lbl
 end
 
-local function makeDraggable(dragHandle, targetFrame, onDragEnd)
-	local dragging = false
-	local dragInput = nil
-	local dragStart = nil
-	local startPos = nil
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = UIName
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = target
 
-	local function update(input)
-		local delta = input.Position - dragStart
-		targetFrame.Position = UDim2.new(
-			startPos.X.Scale,
-			startPos.X.Offset + delta.X,
-			startPos.Y.Scale,
-			startPos.Y.Offset + delta.Y
-		)
-	end
+-- الأيقونة العائمة المنفصلة
+local FloatingBtn = CreateFramedBadge(
+    ScreenGui,
+    UDim2.new(0, 46, 0, 46),
+    DefaultFloatPos,
+    23,
+    21,
+    2,
+    Theme.Card,
+    "R",
+    16,
+    true,
+    true
+)
+FloatingBtn.Name = "FloatingRIcon"
+FloatingBtn.Visible = false
 
-	dragHandle.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = true
-			dragStart = input.Position
-			startPos = targetFrame.Position
+-- النافذة الرئيسية
+local Main = Instance.new("Frame")
+Main.Name = "Main"
+Main.Size = UDim2.new(0, 520, 0, 335)
+Main.Position = DefaultMainPos
+Main.BackgroundColor3 = Theme.Window
+Main.BorderSizePixel = 0
+Main.ClipsDescendants = true
+Main.Active = true
+Main.Draggable = true
+Main.Parent = ScreenGui
+Round(Main, 16)
 
-			input.Changed:Connect(function()
-				if input.UserInputState == Enum.UserInputState.End then
-					dragging = false
-					if onDragEnd then
-						onDragEnd(targetFrame.Position)
-					end
-				end
-			end)
-		end
-	end)
+-- الشريط العلوي
+local Topbar = Instance.new("Frame")
+Topbar.Size = UDim2.new(1, 0, 0, 46)
+Topbar.BackgroundColor3 = Theme.Window
+Topbar.BorderSizePixel = 0
+Topbar.Parent = Main
+Round(Topbar, 16)
 
-	dragHandle.InputChanged:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-			dragInput = input
-		end
-	end)
+local HeaderBadge = CreateFramedBadge(
+    Topbar,
+    UDim2.new(0, 30, 0, 30),
+    UDim2.new(0, 12, 0.5, -15),
+    11,
+    9,
+    2,
+    Theme.Card,
+    "R",
+    14,
+    false,
+    false
+)
 
-	UserInputService.InputChanged:Connect(function(input)
-		if input == dragInput and dragging then
-			update(input)
-		end
-	end)
+local TitleLbl = Instance.new("TextLabel")
+TitleLbl.Size = UDim2.new(0, 260, 0, 18)
+TitleLbl.Position = UDim2.new(0, 50, 0, 6)
+TitleLbl.BackgroundTransparency = 1
+TitleLbl.Text = "REDLINE CORE | Hybrid Dark"
+TitleLbl.TextColor3 = Theme.Text
+TitleLbl.Font = Enum.Font.GothamBold
+TitleLbl.TextSize = 13
+TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+TitleLbl.Parent = Topbar
+
+local SubTitleLbl = Instance.new("TextLabel")
+SubTitleLbl.Size = UDim2.new(0, 260, 0, 14)
+SubTitleLbl.Position = UDim2.new(0, 50, 0, 24)
+SubTitleLbl.BackgroundTransparency = 1
+SubTitleLbl.Text = "by sector_سكتور"
+SubTitleLbl.TextColor3 = Theme.AuthorBright
+SubTitleLbl.Font = Enum.Font.Gotham
+SubTitleLbl.TextSize = 10
+SubTitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+SubTitleLbl.Parent = Topbar
+
+local MinBarBtn = Instance.new("TextButton")
+MinBarBtn.Size = UDim2.new(0, 28, 0, 28)
+MinBarBtn.Position = UDim2.new(1, -68, 0.5, -14)
+MinBarBtn.BackgroundColor3 = Theme.Card
+MinBarBtn.Text = ""
+MinBarBtn.AutoButtonColor = false
+MinBarBtn.Parent = Topbar
+Round(MinBarBtn, 9)
+
+local MinBarLine = Instance.new("Frame")
+MinBarLine.Size = UDim2.new(0, 12, 0, 2.5)
+MinBarLine.Position = UDim2.new(0.5, -6, 0.5, -1.25)
+MinBarLine.BackgroundColor3 = Theme.Text
+MinBarLine.BorderSizePixel = 0
+MinBarLine.Parent = MinBarBtn
+Round(MinBarLine, 99)
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 28, 0, 28)
+CloseBtn.Position = UDim2.new(1, -36, 0.5, -14)
+CloseBtn.BackgroundColor3 = Theme.Card
+CloseBtn.Text = "X"
+CloseBtn.TextColor3 = Theme.Red
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 12
+CloseBtn.AutoButtonColor = false
+CloseBtn.Parent = Topbar
+Round(CloseBtn, 9)
+
+MinBarBtn.MouseButton1Click:Connect(function()
+    Main.Visible = false
+    FloatingBtn.Visible = true
+end)
+
+FloatingBtn.MouseButton1Click:Connect(function()
+    FloatingBtn.Visible = false
+    Main.Visible = true
+end)
+
+CloseBtn.MouseButton1Click:Connect(function()
+    ScreenGui:Destroy()
+end)
+
+-- القائمة الجانبية
+local Sidebar = Instance.new("Frame")
+Sidebar.Size = UDim2.new(0, 128, 1, -52)
+Sidebar.Position = UDim2.new(0, 6, 0, 46)
+Sidebar.BackgroundColor3 = Theme.Sidebar
+Sidebar.BorderSizePixel = 0
+Sidebar.Parent = Main
+Round(Sidebar, 12)
+
+-- لوحة المحتوى
+local ContentPanel = Instance.new("Frame")
+ContentPanel.Size = UDim2.new(1, -144, 1, -52)
+ContentPanel.Position = UDim2.new(0, 138, 0, 46)
+ContentPanel.BackgroundColor3 = Theme.Panel
+ContentPanel.BorderSizePixel = 0
+ContentPanel.Parent = Main
+Round(ContentPanel, 12)
+
+local pages = {}
+local tabItems = {}
+
+local function ShowTab(name)
+    for k, p in pairs(pages) do
+        p.Visible = (k == name)
+    end
+    for k, item in pairs(tabItems) do
+        local active = (k == name)
+        item.Btn.BackgroundColor3 = active and Theme.TabActive or Theme.Sidebar
+        item.Btn.BackgroundTransparency = active and 0 or 1
+        item.Lbl.TextColor3 = active and Theme.Text or Theme.PlayersColor
+        item.Lbl.Font = active and Enum.Font.GothamBold or Enum.Font.GothamSemibold
+        item.Bar.Visible = active
+    end
 end
 
-local function getGuiParent()
-	local ok, coreGui = pcall(function()
-		return game:GetService("CoreGui")
-	end)
-	if ok and coreGui then
-		local testOk = pcall(function()
-			local f = Instance.new("Folder")
-			f.Parent = coreGui
-			f:Destroy()
-		end)
-		if testOk then
-			return coreGui
-		end
-	end
-	return LocalPlayer:WaitForChild("PlayerGui")
+local function MakeTab(name, yPos)
+    local active = (name == "Main")
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -12, 0, 32)
+    btn.Position = UDim2.new(0, 6, 0, yPos)
+    btn.BackgroundColor3 = active and Theme.TabActive or Theme.Sidebar
+    btn.BackgroundTransparency = active and 0 or 1
+    btn.Text = ""
+    btn.AutoButtonColor = false
+    btn.Parent = Sidebar
+    Round(btn, 10)
+
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.new(0, 3, 0, 16)
+    bar.Position = UDim2.new(0, 6, 0.5, -8)
+    bar.BackgroundColor3 = Theme.Text
+    bar.BorderSizePixel = 0
+    bar.Visible = active
+    bar.Parent = btn
+    Round(bar, 99)
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -20, 1, 0)
+    lbl.Position = UDim2.new(0, 16, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = name
+    lbl.TextColor3 = active and Theme.Text or Theme.PlayersColor
+    lbl.Font = active and Enum.Font.GothamBold or Enum.Font.GothamSemibold
+    lbl.TextSize = 12
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = btn
+
+    local page = Instance.new("Frame")
+    page.Size = UDim2.new(1, -20, 1, -16)
+    page.Position = UDim2.new(0, 10, 0, 8)
+    page.BackgroundTransparency = 1
+    page.BorderSizePixel = 0
+    page.Visible = active
+    page.Parent = ContentPanel
+    pages[name] = page
+    tabItems[name] = {Btn = btn, Lbl = lbl, Bar = bar}
+
+    btn.MouseButton1Click:Connect(function()
+        ShowTab(name)
+    end)
+
+    return page
 end
 
--- =========================================================
--- LIBRARY OBJECT
--- =========================================================
-local RedlineCoreUI = {}
-RedlineCoreUI.__index = RedlineCoreUI
-
-local antiAfkConnection = nil
-
-function RedlineCoreUI:BindAntiAfk(enabled)
-	if antiAfkConnection then
-		antiAfkConnection:Disconnect()
-		antiAfkConnection = nil
-	end
-
-	if enabled ~= false then
-		antiAfkConnection = LocalPlayer.Idled:Connect(function()
-			local VirtualUser = game:GetService("VirtualUser")
-			VirtualUser:CaptureController()
-			VirtualUser:ClickButton2(Vector2.new())
-		end)
-	end
-end
-
-function RedlineCoreUI:CreateFramedBadge(parentGui)
-	local targetParent = parentGui or getGuiParent()
-
-	local BadgeHolder = Instance.new("Frame")
-	BadgeHolder.Name = "RedlineFramedBadge"
-	BadgeHolder.Size = LOCKED_CONFIG.BadgeSize
-	BadgeHolder.Position = LOCKED_CONFIG.BadgePosition
-	BadgeHolder.BackgroundColor3 = LOCKED_THEME.Secondary
-	BadgeHolder.BorderSizePixel = 0
-	BadgeHolder.ZIndex = 50
-	BadgeHolder.Parent = targetParent
-	addCorner(BadgeHolder, UDim.new(0, 8))
-	addStroke(BadgeHolder, LOCKED_CONFIG.BadgeAccent, 1.5, 0.1)
-
-	local BadgeInner = Instance.new("Frame")
-	BadgeInner.Name = "BadgeInner"
-	BadgeInner.Size = UDim2.new(1, -6, 1, -6)
-	BadgeInner.Position = UDim2.fromOffset(3, 3)
-	BadgeInner.BackgroundColor3 = LOCKED_THEME.Background
-	BadgeInner.BorderSizePixel = 0
-	BadgeInner.ZIndex = 51
-	BadgeInner.Parent = BadgeHolder
-	addCorner(BadgeInner, UDim.new(0, 6))
-
-	local BadgeLabel = Instance.new("TextLabel")
-	BadgeLabel.Name = "BadgeLabel"
-	BadgeLabel.Size = UDim2.fromScale(1, 1)
-	BadgeLabel.BackgroundTransparency = 1
-	BadgeLabel.Font = Enum.Font.GothamBold
-	BadgeLabel.TextSize = 12
-	BadgeLabel.TextColor3 = LOCKED_THEME.TextPrimary
-	BadgeLabel.Text = LOCKED_CONFIG.BadgeText
-	BadgeLabel.ZIndex = 52
-	BadgeLabel.Parent = BadgeInner
-
-	makeDraggable(BadgeHolder, BadgeHolder)
-
-	return BadgeHolder, BadgeInner, BadgeLabel
-end
-
-function RedlineCoreUI:CreateWindow(options)
-	options = type(options) == "table" and options or {}
-	local windowTitle = tostring(options.Title or LOCKED_CONFIG.DefaultTitle)
-	local userRights = tostring(options.UserRights or LOCKED_CONFIG.DefaultUserRights)
-
-	local ScreenGui = Instance.new("ScreenGui")
-	ScreenGui.Name = "RedlineCoreUI_Gui"
-	ScreenGui.ResetOnSpawn = false
-	ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	ScreenGui.DisplayOrder = 100
-	ScreenGui.Parent = getGuiParent()
-
-	local defaultPosition = UDim2.new(0.5, -LOCKED_CONFIG.WindowSize.X.Offset / 2, 0.5, -LOCKED_CONFIG.WindowSize.Y.Offset / 2)
-
-	local MainFrame = Instance.new("Frame")
-	MainFrame.Name = "MainWindow"
-	MainFrame.Size = LOCKED_CONFIG.WindowSize
-	MainFrame.Position = defaultPosition
-	MainFrame.BackgroundColor3 = LOCKED_THEME.Background
-	MainFrame.BorderSizePixel = 0
-	MainFrame.ClipsDescendants = true
-	MainFrame.Parent = ScreenGui
-	addCorner(MainFrame, LOCKED_CONFIG.CornerRadius)
-	addStroke(MainFrame, LOCKED_THEME.Stroke, 1.25, 0.15)
-
-	-- Top Header
-	local TopBar = Instance.new("Frame")
-	TopBar.Name = "TopBar"
-	TopBar.Size = UDim2.new(1, 0, 0, LOCKED_CONFIG.HeaderHeight)
-	TopBar.BackgroundColor3 = LOCKED_THEME.Secondary
-	TopBar.BorderSizePixel = 0
-	TopBar.Parent = MainFrame
-
-	local AccentLine = Instance.new("Frame")
-	AccentLine.Name = "AccentLine"
-	AccentLine.Size = UDim2.new(1, 0, 0, 2)
-	AccentLine.Position = UDim2.new(0, 0, 1, -2)
-	AccentLine.BackgroundColor3 = LOCKED_THEME.Accent
-	AccentLine.BorderSizePixel = 0
-	AccentLine.Parent = TopBar
-
-	local TitleLabel = Instance.new("TextLabel")
-	TitleLabel.Name = "TitleLabel"
-	TitleLabel.Size = UDim2.new(0.55, -14, 1, 0)
-	TitleLabel.Position = UDim2.fromOffset(14, 0)
-	TitleLabel.BackgroundTransparency = 1
-	TitleLabel.Font = Enum.Font.GothamBold
-	TitleLabel.TextSize = 14
-	TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-	TitleLabel.TextColor3 = LOCKED_THEME.TextPrimary
-	TitleLabel.Text = windowTitle
-	TitleLabel.Parent = TopBar
-
-	local RightsLabel = Instance.new("TextLabel")
-	RightsLabel.Name = "RightsLabel"
-	RightsLabel.Size = UDim2.new(0.45, -14, 1, 0)
-	RightsLabel.Position = UDim2.new(0.55, 0, 0, 0)
-	RightsLabel.BackgroundTransparency = 1
-	RightsLabel.Font = Enum.Font.GothamMedium
-	RightsLabel.TextSize = 11
-	RightsLabel.TextXAlignment = Enum.TextXAlignment.Right
-	RightsLabel.TextColor3 = LOCKED_THEME.TextMuted
-	RightsLabel.Text = userRights
-	RightsLabel.Parent = TopBar
-
-	makeDraggable(TopBar, MainFrame)
-
-	-- Body Container
-	local BodyFrame = Instance.new("Frame")
-	BodyFrame.Name = "BodyFrame"
-	BodyFrame.Size = UDim2.new(1, 0, 1, -LOCKED_CONFIG.HeaderHeight)
-	BodyFrame.Position = UDim2.fromOffset(0, LOCKED_CONFIG.HeaderHeight)
-	BodyFrame.BackgroundTransparency = 1
-	BodyFrame.Parent = MainFrame
-
-	-- Sidebar
-	local Sidebar = Instance.new("ScrollingFrame")
-	Sidebar.Name = "Sidebar"
-	Sidebar.Size = UDim2.new(0, LOCKED_CONFIG.SidebarWidth, 1, 0)
-	Sidebar.BackgroundColor3 = LOCKED_THEME.Secondary
-	Sidebar.BorderSizePixel = 0
-	Sidebar.ScrollBarThickness = 3
-	Sidebar.CanvasSize = UDim2.fromOffset(0, 0)
-	Sidebar.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	Sidebar.Parent = BodyFrame
-
-	local SidebarLayout = Instance.new("UIListLayout")
-	SidebarLayout.Padding = UDim.new(0, 6)
-	SidebarLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	SidebarLayout.Parent = Sidebar
-
-	local SidebarPad = Instance.new("UIPadding")
-	SidebarPad.PaddingTop = UDim.new(0, 10)
-	SidebarPad.PaddingBottom = UDim.new(0, 10)
-	SidebarPad.PaddingLeft = UDim.new(0, 8)
-	SidebarPad.PaddingRight = UDim.new(0, 8)
-	SidebarPad.Parent = Sidebar
-
-	-- Content Area
-	local ContentContainer = Instance.new("Frame")
-	ContentContainer.Name = "ContentContainer"
-	ContentContainer.Size = UDim2.new(1, -LOCKED_CONFIG.SidebarWidth, 1, 0)
-	ContentContainer.Position = UDim2.fromOffset(LOCKED_CONFIG.SidebarWidth, 0)
-	ContentContainer.BackgroundTransparency = 1
-	ContentContainer.Parent = BodyFrame
-
-	local WindowApi = {
-		ScreenGui = ScreenGui,
-		MainFrame = MainFrame,
-		Tabs = {},
-		ActiveTabName = nil
-	}
-
-	function WindowApi:ResetPosition()
-		TweenService:Create(MainFrame, LOCKED_CONFIG.TweenInfoSmooth, {
-			Position = defaultPosition
-		}):Play()
-	end
-
-	function WindowApi:ShowTab(tabName)
-		local target = self.Tabs[tabName]
-		if not target then
-			return
-		end
-
-		self.ActiveTabName = tabName
-
-		for name, tabObj in pairs(self.Tabs) do
-			local isSelected = (name == tabName)
-			tabObj.Page.Visible = isSelected
-			TweenService:Create(tabObj.Button, LOCKED_CONFIG.TweenInfoFast, {
-				BackgroundColor3 = isSelected and LOCKED_THEME.Accent or LOCKED_THEME.Surface,
-				TextColor3 = isSelected and LOCKED_THEME.TextPrimary or LOCKED_THEME.TextMuted
-			}):Play()
-		end
-	end
-
-	function WindowApi:MakeTab(tabName)
-		local nameStr = tostring(tabName or "Tab")
-
-		local TabButton = Instance.new("TextButton")
-		TabButton.Name = nameStr .. "_TabBtn"
-		TabButton.Size = UDim2.new(1, 0, 0, 32)
-		TabButton.BackgroundColor3 = LOCKED_THEME.Surface
-		TabButton.BorderSizePixel = 0
-		TabButton.Font = Enum.Font.GothamSemibold
-		TabButton.TextSize = 12
-		TabButton.TextColor3 = LOCKED_THEME.TextMuted
-		TabButton.Text = nameStr
-		TabButton.Parent = Sidebar
-		addCorner(TabButton, LOCKED_CONFIG.SmallCorner)
-		addStroke(TabButton, LOCKED_THEME.Stroke, 1, 0.35)
-
-		local Page = Instance.new("ScrollingFrame")
-		Page.Name = nameStr .. "_Page"
-		Page.Size = UDim2.fromScale(1, 1)
-		Page.BackgroundTransparency = 1
-		Page.BorderSizePixel = 0
-		Page.ScrollBarThickness = 4
-		Page.CanvasSize = UDim2.fromOffset(0, 0)
-		Page.AutomaticCanvasSize = Enum.AutomaticSize.Y
-		Page.Visible = false
-		Page.Parent = ContentContainer
-
-		local PageLayout = Instance.new("UIListLayout")
-		PageLayout.Padding = UDim.new(0, 8)
-		PageLayout.SortOrder = Enum.SortOrder.LayoutOrder
-		PageLayout.Parent = Page
-
-		local PagePad = Instance.new("UIPadding")
-		PagePad.PaddingTop = UDim.new(0, 10)
-		PagePad.PaddingBottom = UDim.new(0, 12)
-		PagePad.PaddingLeft = UDim.new(0, 12)
-		PagePad.PaddingRight = UDim.new(0, 12)
-		PagePad.Parent = Page
-
-		local TabApi = {
-			Name = nameStr,
-			Button = TabButton,
-			Page = Page
-		}
-
-		TabButton.MouseButton1Click:Connect(function()
-			WindowApi:ShowTab(nameStr)
-		end)
-
-		function TabApi:AddSection(secOptions)
-			secOptions = type(secOptions) == "table" and secOptions or {}
-			local secTitle = tostring(secOptions.Title or "Section")
-
-			local Holder = Instance.new("Frame")
-			Holder.Name = "SectionHeader"
-			Holder.Size = UDim2.new(1, 0, 0, 24)
-			Holder.BackgroundTransparency = 1
-			Holder.Parent = Page
-
-			local Label = Instance.new("TextLabel")
-			Label.Size = UDim2.new(1, 0, 1, -2)
-			Label.BackgroundTransparency = 1
-			Label.Font = Enum.Font.GothamBold
-			Label.TextSize = 12
-			Label.TextXAlignment = Enum.TextXAlignment.Left
-			Label.TextColor3 = LOCKED_THEME.AccentSecondary
-			Label.Text = secTitle
-			Label.Parent = Holder
-
-			local Divider = Instance.new("Frame")
-			Divider.Size = UDim2.new(1, 0, 0, 1)
-			Divider.Position = UDim2.new(0, 0, 1, -1)
-			Divider.BackgroundColor3 = LOCKED_THEME.Stroke
-			Divider.BackgroundTransparency = 0.35
-			Divider.BorderSizePixel = 0
-			Divider.Parent = Holder
-
-			return {
-				Holder = Holder,
-				SetText = function(_, newText)
-					Label.Text = tostring(newText or "")
-				end
-			}
-		end
-
-		function TabApi:AddLabel(lblOptions)
-			lblOptions = type(lblOptions) == "table" and lblOptions or {}
-			local lblText = tostring(lblOptions.Text or "")
-
-			local Frame = Instance.new("Frame")
-			Frame.Name = "LabelItem"
-			Frame.Size = UDim2.new(1, 0, 0, 32)
-			Frame.BackgroundColor3 = LOCKED_THEME.Surface
-			Frame.BorderSizePixel = 0
-			Frame.Parent = Page
-			addCorner(Frame, LOCKED_CONFIG.SmallCorner)
-			addStroke(Frame, LOCKED_THEME.Stroke, 1, 0.4)
-
-			local TextLabel = Instance.new("TextLabel")
-			TextLabel.Size = UDim2.new(1, -20, 1, 0)
-			TextLabel.Position = UDim2.fromOffset(10, 0)
-			TextLabel.BackgroundTransparency = 1
-			TextLabel.Font = Enum.Font.Gotham
-			TextLabel.TextSize = 12
-			TextLabel.TextWrapped = true
-			TextLabel.TextXAlignment = Enum.TextXAlignment.Left
-			TextLabel.TextColor3 = LOCKED_THEME.TextPrimary
-			TextLabel.Text = lblText
-			TextLabel.Parent = Frame
-
-			return {
-				Frame = Frame,
-				SetText = function(_, newText)
-					TextLabel.Text = tostring(newText or "")
-				end
-			}
-		end
-
-		function TabApi:AddButton(btnOptions)
-			btnOptions = type(btnOptions) == "table" and btnOptions or {}
-			local btnText = tostring(btnOptions.Text or "Button")
-			local callback = btnOptions.Callback
-
-			local Button = Instance.new("TextButton")
-			Button.Name = "ButtonItem"
-			Button.Size = UDim2.new(1, 0, 0, 36)
-			Button.BackgroundColor3 = LOCKED_THEME.Surface
-			Button.BorderSizePixel = 0
-			Button.Font = Enum.Font.GothamSemibold
-			Button.TextSize = 12
-			Button.TextColor3 = LOCKED_THEME.TextPrimary
-			Button.Text = btnText
-			Button.Parent = Page
-			addCorner(Button, LOCKED_CONFIG.SmallCorner)
-			addStroke(Button, LOCKED_THEME.Stroke, 1, 0.25)
-
-			Button.MouseEnter:Connect(function()
-				TweenService:Create(Button, LOCKED_CONFIG.TweenInfoFast, {
-					BackgroundColor3 = LOCKED_THEME.SurfaceHover
-				}):Play()
-			end)
-
-			Button.MouseLeave:Connect(function()
-				TweenService:Create(Button, LOCKED_CONFIG.TweenInfoFast, {
-					BackgroundColor3 = LOCKED_THEME.Surface
-				}):Play()
-			end)
-
-			Button.MouseButton1Click:Connect(function()
-				TweenService:Create(Button, LOCKED_CONFIG.TweenInfoFast, {
-					BackgroundColor3 = LOCKED_THEME.Accent
-				}):Play()
-				task.delay(0.12, function()
-					if Button and Button.Parent then
-						TweenService:Create(Button, LOCKED_CONFIG.TweenInfoFast, {
-							BackgroundColor3 = LOCKED_THEME.SurfaceHover
-						}):Play()
-					end
-				end)
-
-				if type(callback) == "function" then
-					task.spawn(callback)
-				end
-			end)
-
-			return {
-				Button = Button,
-				SetText = function(_, newText)
-					Button.Text = tostring(newText or "")
-				end
-			}
-		end
-
-		function TabApi:AddToggle(tglOptions)
-			tglOptions = type(tglOptions) == "table" and tglOptions or {}
-			local tglText = tostring(tglOptions.Text or "Toggle")
-			local state = (tglOptions.Default == true)
-			local callback = tglOptions.Callback
-
-			local Container = Instance.new("Frame")
-			Container.Name = "ToggleItem"
-			Container.Size = UDim2.new(1, 0, 0, 38)
-			Container.BackgroundColor3 = LOCKED_THEME.Surface
-			Container.BorderSizePixel = 0
-			Container.Parent = Page
-			addCorner(Container, LOCKED_CONFIG.SmallCorner)
-			addStroke(Container, LOCKED_THEME.Stroke, 1, 0.3)
-
-			local Label = Instance.new("TextLabel")
-			Label.Size = UDim2.new(1, -68, 1, 0)
-			Label.Position = UDim2.fromOffset(10, 0)
-			Label.BackgroundTransparency = 1
-			Label.Font = Enum.Font.GothamMedium
-			Label.TextSize = 12
-			Label.TextXAlignment = Enum.TextXAlignment.Left
-			Label.TextColor3 = LOCKED_THEME.TextPrimary
-			Label.Text = tglText
-			Label.Parent = Container
-
-			local SwitchBg = Instance.new("TextButton")
-			SwitchBg.Name = "Switch"
-			SwitchBg.Size = UDim2.fromOffset(44, 22)
-			SwitchBg.Position = UDim2.new(1, -54, 0.5, -11)
-			SwitchBg.BackgroundColor3 = state and LOCKED_THEME.ToggleOn or LOCKED_THEME.ToggleOff
-			SwitchBg.BorderSizePixel = 0
-			SwitchBg.Text = ""
-			SwitchBg.Parent = Container
-			addCorner(SwitchBg, UDim.new(1, 0))
-
-			local Knob = Instance.new("Frame")
-			Knob.Name = "Knob"
-			Knob.Size = UDim2.fromOffset(16, 16)
-			Knob.Position = state and UDim2.fromOffset(25, 3) or UDim2.fromOffset(3, 3)
-			Knob.BackgroundColor3 = LOCKED_THEME.KnobColor
-			Knob.BorderSizePixel = 0
-			Knob.Parent = SwitchBg
-			addCorner(Knob, UDim.new(1, 0))
-
-			local function applyState(newState, fireCallback)
-				state = (newState == true)
-				TweenService:Create(SwitchBg, LOCKED_CONFIG.TweenInfoFast, {
-					BackgroundColor3 = state and LOCKED_THEME.ToggleOn or LOCKED_THEME.ToggleOff
-				}):Play()
-				TweenService:Create(Knob, LOCKED_CONFIG.TweenInfoFast, {
-					Position = state and UDim2.fromOffset(25, 3) or UDim2.fromOffset(3, 3)
-				}):Play()
-
-				if fireCallback and type(callback) == "function" then
-					task.spawn(callback, state)
-				end
-			end
-
-			SwitchBg.MouseButton1Click:Connect(function()
-				applyState(not state, true)
-			end)
-
-			if state and type(callback) == "function" then
-				task.spawn(callback, state)
-			end
-
-			return {
-				Container = Container,
-				Get = function()
-					return state
-				end,
-				Set = function(_, newState)
-					applyState(newState, true)
-				end
-			}
-		end
-
-		function TabApi:AddSlider(sldOptions)
-			sldOptions = type(sldOptions) == "table" and sldOptions or {}
-			local sldTitle = tostring(sldOptions.Title or "Slider")
-			local minVal = tonumber(sldOptions.Min) or 0
-			local maxVal = tonumber(sldOptions.Max) or 100
-			if maxVal < minVal then
-				minVal, maxVal = maxVal, minVal
-			end
-
-			local currentVal = math.clamp(tonumber(sldOptions.Default) or minVal, minVal, maxVal)
-			local callback = sldOptions.Callback
-
-			local Container = Instance.new("Frame")
-			Container.Name = "SliderItem"
-			Container.Size = UDim2.new(1, 0, 0, 50)
-			Container.BackgroundColor3 = LOCKED_THEME.Surface
-			Container.BorderSizePixel = 0
-			Container.Parent = Page
-			addCorner(Container, LOCKED_CONFIG.SmallCorner)
-			addStroke(Container, LOCKED_THEME.Stroke, 1, 0.3)
-
-			local TitleLbl = Instance.new("TextLabel")
-			TitleLbl.Size = UDim2.new(0.7, -10, 0, 20)
-			TitleLbl.Position = UDim2.fromOffset(10, 6)
-			TitleLbl.BackgroundTransparency = 1
-			TitleLbl.Font = Enum.Font.GothamMedium
-			TitleLbl.TextSize = 12
-			TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
-			TitleLbl.TextColor3 = LOCKED_THEME.TextPrimary
-			TitleLbl.Text = sldTitle
-			TitleLbl.Parent = Container
-
-			local ValueLbl = Instance.new("TextLabel")
-			ValueLbl.Size = UDim2.new(0.3, -10, 0, 20)
-			ValueLbl.Position = UDim2.new(0.7, 0, 0, 6)
-			ValueLbl.BackgroundTransparency = 1
-			ValueLbl.Font = Enum.Font.GothamBold
-			ValueLbl.TextSize = 12
-			ValueLbl.TextXAlignment = Enum.TextXAlignment.Right
-			ValueLbl.TextColor3 = LOCKED_THEME.AccentSecondary
-			ValueLbl.Text = tostring(currentVal)
-			ValueLbl.Parent = Container
-
-			local Track = Instance.new("Frame")
-			Track.Name = "Track"
-			Track.Size = UDim2.new(1, -20, 0, 8)
-			Track.Position = UDim2.fromOffset(10, 33)
-			Track.BackgroundColor3
+local mainPage = MakeTab("Main", 10)
+local playerPage = MakeTab("Player", 48)
+
+-- ================= حاوية MAIN =================
+local ovTitle = Instance.new("TextLabel")
+ovTitle.Size = UDim2.new(1, 0, 0, 18)
+ovTitle.Position = UDim2.new(0, 0, 0, 0)
+ovTitle.BackgroundTransparency = 1
+ovTitle.Text = "Overview"
+ovTitle.TextColor3 = Theme.Text
+ovTitle.Font = Enum.Font.GothamBold
+ovTitle.TextSize = 13
+ovTitle.TextXAlignment = Enum.TextXAlignment.Left
+ovTitle.Parent = mainPage
+
+local ovDesc = Instance.new("TextLabel")
+ovDesc.Size = UDim2.new(1, 0, 0, 14)
+ovDesc.Position = UDim2.new(0, 0, 0, 18)
+ovDesc.BackgroundTransparency = 1
+ovDesc.Text = "Mixed dark UI"
+ovDesc.TextColor3 = Theme.SubText
+ovDesc.Font = Enum.Font.Gotham
+ovDesc.TextSize = 10
+ovDesc.TextXAlignment = Enum.TextXAlignment.Left
+ovDesc.Parent = mainPage
+
+local sessionCard = Instance.new("Frame")
+sessionCard.Size = UDim2.new(0.5, -5, 0, 62)
+sessionCard.Position = UDim2.new(0, 0, 0, 38)
+sessionCard.BackgroundColor3 = Theme.SessionGreen
+sessionCard.BorderSizePixel = 0
+sessionCard.Parent = mainPage
+Round(sessionCard, 10)
+
+local sTitle = Instance.new("TextLabel")
+sTitle.Size = UDim2.new(1, -16, 0, 18)
+sTitle.Position = UDim2.new(0, 10, 0, 8)
+sTitle.BackgroundTransparency = 1
+sTitle.Text = "Session"
+sTitle.TextColor3 = Theme.Text
+sTitle.Font = Enum.Font.GothamBold
+sTitle.TextSize = 12
+sTitle.TextXAlignment = Enum.TextXAlignment.Left
+sTitle.Parent = sessionCard
+
+local sPlayers = Instance.new("TextLabel")
+sPlayers.Size = UDim2.new(1, -16, 0, 16)
+sPlayers.Position = UDim2.new(0, 10, 0, 30)
+sPlayers.BackgroundTransparency = 1
+sPlayers.Text = "Players: " .. tostring(#Players:GetPlayers())
+sPlayers.TextColor3 = Theme.PlayersColor
+sPlayers.Font = Enum.Font.GothamSemibold
+sPlayers.TextSize = 11
+sPlayers.TextXAlignment = Enum.TextXAlignment.Left
+sPlayers.Parent = sessionCard
+
+local creditsCard = Instance.new("Frame")
+creditsCard.Size = UDim2.new(0.5, -5, 0, 62)
+creditsCard.Position = UDim2.new(0.5, 5, 0, 38)
+creditsCard.BackgroundColor3 = Theme.CreditsBrown
+creditsCard.BorderSizePixel = 0
+creditsCard.Parent = mainPage
+Round(creditsCard, 10)
+
+local cTitle = Instance.new("TextLabel")
+cTitle.Size = UDim2.new(1, -16, 0, 18)
+cTitle.Position = UDim2.new(0, 10, 0, 6)
+cTitle.BackgroundTransparency = 1
+cTitle.Text = "Credits"
+cTitle.TextColor3 = Theme.Text
+cTitle.Font = Enum.Font.GothamBold
+cTitle.TextSize = 12
+cTitle.TextXAlignment = Enum.TextXAlignment.Left
+cTitle.Parent = creditsCard
+
+local cCore = Instance.new("TextLabel")
+cCore.Size = UDim2.new(1, -16, 0, 15)
+cCore.Position = UDim2.new(0, 10, 0, 24)
+cCore.BackgroundTransparency = 1
+cCore.Text = "Redline Core"
+cCore.TextColor3 = Theme.PlayersColor
+cCore.Font = Enum.Font.GothamSemibold
+cCore.TextSize = 10
+cCore.TextXAlignment = Enum.TextXAlignment.Left
+cCore.Parent = creditsCard
+
+local cAuthor = Instance.new("TextLabel")
+cAuthor.Size = UDim2.new(1, -16, 0, 15)
+cAuthor.Position = UDim2.new(0, 10, 0, 40)
+cAuthor.BackgroundTransparency = 1
+cAuthor.Text = "sector_سكتور"
+cAuthor.TextColor3 = Theme.AuthorBright
+cAuthor.Font = Enum.Font.GothamSemibold
+cAuthor.TextSize = 10
+cAuthor.TextXAlignment = Enum.TextXAlignment.Left
+cAuthor.Parent = creditsCard
+
+-- ================= حاوية PLAYER =================
+local playerTitle = Instance.new("TextLabel")
+playerTitle.Size = UDim2.new(1, 0, 0, 18)
+playerTitle.Position = UDim2.new(0, 0, 0, 0)
+playerTitle.BackgroundTransparency = 1
+playerTitle.Text = "Player"
+playerTitle.TextColor3 = Theme.Text
+playerTitle.Font = Enum.Font.GothamBold
+playerTitle.TextSize = 13
+playerTitle.TextXAlignment = Enum.TextXAlignment.Left
+playerTitle.Parent = playerPage
+
+local playerDesc = Instance.new("TextLabel")
+playerDesc.Size = UDim2.new(1, 0, 0, 14)
+playerDesc.Position = UDim2.new(0, 0, 0, 18)
+playerDesc.BackgroundTransparency = 1
+playerDesc.Text = "Core UI tab"
+playerDesc.TextColor3 = Theme.SubText
+playerDesc.Font = Enum.Font.Gotham
+playerDesc.TextSize = 10
+playerDesc.TextXAlignment = Enum.TextXAlignment.Left
+playerDesc.Parent = playerPage

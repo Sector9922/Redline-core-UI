@@ -441,4 +441,11 @@ function RedlineCore:BindAntiAfk(enabled)
         self._antiAfkConnection = LocalPlayer.Idled:Connect(function()
             pcall(function()
                 VirtualUser:CaptureController()
-                VirtualUser:ClickButton2(Vect
+                VirtualUser:ClickButton2(Vector2.new())
+            end)
+        end)
+    end
+    return enabled == true
+end
+
+return setmetatable(RedlineCore, RedlineCore)
